@@ -52,7 +52,7 @@ function route() {
 
 function show(mode, n) {
   const c = cur;
-  n = Math.min(Math.max(n, 0), c.pages.length - 1);
+  n = Number.isFinite(n) ? Math.min(Math.max(n, 0), c.pages.length - 1) : 0;
   if (c.mode === "focus") c.pages[c.n].hidden = true;
   c.list.hidden = mode !== "list";
   app.dataset.mode = mode;

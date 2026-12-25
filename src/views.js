@@ -20,21 +20,15 @@ const list = (items, cls) =>
   items && items.length ? `<ul class="${cls}">${items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
 
 // Focus pages: a warm-up section is one page; every other exercise gets its own page.
-// Also records each item's page index as item._page, which the list rows link to.
+// Each page records the section and item positions it covers, which the list rows look up.
+// (Nothing is stored on the exercise objects: the warm-up ones are shared between workouts.)
 export function pagesOf(w) {
   if (w._pages) return w._pages;
   const pages = [];
-  for (const s of w.sections) {
-    if (s.kind === "warmup") {
-      s.items.forEach((it) => (it._page = pages.length));
-      pages.push({ type: "warmup", items: s.items });
-    } else {
-      for (const it of s.items) {
-        it._page = pages.length;
-        pages.push({ type: "ex", item: it });
-      }
-    }
-  }
+  w.sections.forEach((s, si) => {
+    if (s.kind === "warmup") pages.push({ type: "warmup", items: s.items, keys: s.items.map((_, i) => `${si}.${i}`) });
+    else s.items.forEach((it, i) => pages.push({ type: "ex", item: it, keys: [`${si}.${i}`] }));
+  });
   return (w._pages = pages);
 }
 
@@ -49,14 +43,16 @@ export function homeHTML() {
 const meta = (it) => [it.rir && `RIR ${it.rir}`, it.rest && `Rest ${it.rest}`].filter(Boolean);
 
 function listHTML(w) {
-  const row = (it) => `<button class="row" data-page="${it._page}">
+  const pageOf = {};
+  pagesOf(w).forEach((p, n) => p.keys.forEach((k) => (pageOf[k] = n)));
+  const row = (it, i, si) => `<button class="row" data-page="${pageOf[`${si}.${i}`]}">
       <span class="name">${esc(it.name)}</span>
       <span class="meta"><b>${esc(it.sets)}</b>${meta(it).map((m) => ` · ${esc(m)}`).join("")}</span>
     </button>`;
   return `<section class="list" hidden>
     <h1 class="eyebrow">${esc(w.name)}</h1>
     ${w.sections
-      .map((s) => `<h2 class="eyebrow">${esc(s.title)}</h2><div class="rows">${s.items.map(row).join("")}</div>`)
+      .map((s, si) => `<h2 class="eyebrow">${esc(s.title)}</h2><div class="rows">${s.items.map((it, i) => row(it, i, si)).join("")}</div>`)
       .join("")}
     ${w.notes ? `<h2 class="eyebrow">Notes</h2>${list(w.notes, "notes")}` : ""}
   </section>`;
