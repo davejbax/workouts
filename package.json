@@ -1,0 +1,20 @@
+{
+  "name": "workout",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node build.mjs --dev",
+    "build": "node build.mjs",
+    "preview": "node build.mjs --serve",
+    "deploy": "node build.mjs && cf deploy dist",
+    "icons": "node scripts/icons.mjs"
+  },
+  "devDependencies": {
+    "cf": "^1.4.0",
+    "esbuild": "^0.28.2",
+    "subset-font": "^2.10.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}
