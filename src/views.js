@@ -12,7 +12,8 @@ const ICON = {
   prev: svg('<path d="M15 5l-7 7 7 7"/>'),
   next: svg('<path d="M9 5l7 7-7 7"/>'),
   list: svg('<path d="M5 7h14M5 12h14M5 17h14"/>'),
-  focus: svg('<rect x="5" y="4" width="14" height="16" rx="2"/>'),
+  focus: svg('<circle cx="12" cy="12" r="7"/>'),
+  back: svg('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
 };
 
 const list = (items, cls) =>
@@ -63,7 +64,7 @@ function listHTML(w) {
 
 function pageHTML(p) {
   if (p.type === "warmup") {
-    return `<section class="page" hidden><ul class="wu">${p.items
+    return `<section class="page wu-page" hidden><ul class="wu">${p.items
       .map(
         (it) => `<li><div class="wu-head"><h2>${esc(it.name)}</h2><span>${esc(it.sets)}</span></div>
           ${list(it.cues, "cues")}${list(it.notes, "notes")}</li>`
@@ -84,10 +85,18 @@ function pageHTML(p) {
   </section>`;
 }
 
+// Every exercise page of every workout, for measuring one shared text scale (see app.js).
+export function measureHTML() {
+  return WORKOUTS.flatMap((w) => pagesOf(w).filter((p) => p.type === "ex").map(pageHTML))
+    .join("")
+    .replaceAll(" hidden>", ">");
+}
+
 export function workoutHTML(w) {
   return `${listHTML(w)}
     ${pagesOf(w).map(pageHTML).join("")}
     <nav class="bar">
+      <button data-act="back" aria-label="Back to workouts">${ICON.back}</button>
       <button data-act="prev" aria-label="Previous exercise">${ICON.prev}</button>
       <button data-act="toggle" class="toggle" aria-label="Switch view"><span class="to-list">${ICON.list}</span><span class="to-focus">${ICON.focus}</span></button>
       <button data-act="next" aria-label="Next exercise">${ICON.next}</button>

@@ -1,4 +1,4 @@
-import { WORKOUTS, homeHTML, workoutHTML } from "./views.js";
+import { WORKOUTS, homeHTML, measureHTML, workoutHTML } from "./views.js";
 
 // Routes (hash-based, so they work offline with no server config):
 //   #/            workout list
@@ -14,6 +14,7 @@ const byId = Object.fromEntries(WORKOUTS.map((w) => [w.id, w]));
 const lastStep = {}; // workout id -> last focus page, so switching views keeps your place
 
 let cur = null; // { w, list, pages, prev, next, mode, n }
+let sawHome = false; // whether the home screen is behind us in history, for the back button
 
 function parse() {
   const [, w, id, n] = location.hash.split("/");
@@ -25,6 +26,7 @@ function route() {
   const r = parse();
   if (!r) {
     cur = null;
+    sawHome = true;
     delete app.dataset.mode;
     app.innerHTML = homeHTML();
     document.title = "Workouts";
@@ -55,8 +57,9 @@ function show(mode, n) {
   c.list.hidden = mode !== "list";
   app.dataset.mode = mode;
   if (mode === "focus") {
+    scale();
     c.pages[n].hidden = false;
-    fit(c.pages[n]);
+    if (c.pages[n].classList.contains("wu-page")) fit(c.pages[n]);
     c.prev.disabled = n === 0;
     c.next.disabled = n === c.pages.length - 1;
     lastStep[c.w.id] = n;
@@ -70,7 +73,41 @@ function show(mode, n) {
   else scrollTo(0, 0);
 }
 
-// Shrink a page's text until it fits the screen without scrolling. Done once per page, on first view.
+// Text size. All exercise pages, across every workout, share one scale: the largest at which every
+// one of them fits above the bar without scrolling. It's measured once per screen size by laying
+// them all out off-screen. Page height uses the smallest viewport height (svh), so the browser's
+// address bar showing or hiding doesn't change it.
+let scaleKey = "";
+function scale() {
+  const box = document.createElement("div");
+  box.className = "measure";
+  box.innerHTML = '<section class="page"></section>';
+  app.append(box);
+  const key = `${box.clientWidth}x${box.firstChild.clientHeight}`;
+  if (key === scaleKey) return box.remove();
+  scaleKey = key;
+  box.innerHTML = measureHTML();
+  const pages = [...box.children];
+  const fits = (s) => {
+    box.style.fontSize = `${s}em`;
+    return pages.every((p) => p.scrollHeight <= p.clientHeight + 1);
+  };
+  let s = 1;
+  if (!fits(1)) {
+    let lo = 0.6, hi = 1;
+    for (let i = 0; i < 7; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) lo = mid;
+      else hi = mid;
+    }
+    s = Math.floor(lo * 100) / 100;
+  }
+  box.remove();
+  document.documentElement.style.setProperty("--fs", s);
+  for (const p of app.querySelectorAll(".wu-page")) delete p.dataset.fit;
+}
+
+// The warm-up page has its own layout and is seen once a session, so it scales on its own.
 function fit(page) {
   if (page.dataset.fit) return;
   let s = 1;
@@ -83,15 +120,19 @@ function fit(page) {
 }
 
 addEventListener("resize", () => {
-  if (!cur) return;
-  for (const p of cur.pages) delete p.dataset.fit;
-  if (cur.mode === "focus") fit(cur.pages[cur.n]);
+  if (!cur || cur.mode !== "focus") return;
+  scale();
+  const p = cur.pages[cur.n];
+  if (p.classList.contains("wu-page")) fit(p);
 });
 
 function act(name) {
   const c = cur;
   if (!c) return;
-  if (name === "prev") show("focus", c.n - 1);
+  if (name === "back") {
+    if (sawHome) history.back();
+    else location.replace("#/");
+  } else if (name === "prev") show("focus", c.n - 1);
   else if (name === "next") show("focus", c.n + 1);
   else if (name === "toggle") {
     const mode = c.mode === "list" ? "focus" : "list";
