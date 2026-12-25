@@ -25,12 +25,14 @@ pnpm install
 ## Layout
 
 - `src/data.js` holds the workouts. Edit this to change the plan.
-- `src/app.js` is the UI: hash routes `#/`, `#/w/:id` (list view) and `#/w/:id/:n` (focus view).
+- `src/views.js` builds the HTML. `src/app.js` handles the DOM and routing: hash routes `#/`,
+  `#/w/:id` (list view) and `#/w/:id/:n` (focus view). Opening a workout renders every page once, and
+  switching only toggles `hidden`. Focus pages shrink their text until they fit the screen.
 - `src/app.css` holds the styles. The palette is Nord.
 - `src/sw.js` is the service worker. It precaches everything and serves cache-first. The build
   fills in the asset list and a content-hash cache name, so every deploy updates installed copies.
 - `build.mjs` bundles and minifies with esbuild, inlines the CSS, and subsets the font.
-- `scripts/glyphs.mjs` renders every route in Node to find exactly which characters the font
+- `scripts/glyphs.mjs` runs `views.js` for every screen to find exactly which characters the font
   needs.
 - `cloudflare.config.ts` is the cf CLI config: an assets-only Worker on the custom domain.
 

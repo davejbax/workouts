@@ -1,7 +1,7 @@
 // Workout data, transcribed from the "Climbing Strength & Hypertrophy Programme" doc.
 //
 // Shape:
-//   workout:  { id, letter?, name, subtitle, duration, group: "main" | "other", sections, notes? }
+//   workout:  { id, name, group: "main" | "other", sections, notes? }
 //   section:  { title, kind: "warmup" | "steps", items }
 //             "warmup" sections render as a single page in Focus view; "steps" get one page per item.
 //   exercise: { label?, name, detail?, sets, rir?, rest?, cues?, notes? }
@@ -64,10 +64,7 @@ const warmupA = {
 const WORKOUTS = [
   {
     id: "a",
-    letter: "A",
-    name: "Pull",
-    subtitle: "Upper body, pull emphasis",
-    duration: "~50 min + warm-up",
+    name: "Day A: Pull",
     group: "main",
     sections: [
       warmupA,
@@ -164,10 +161,7 @@ const WORKOUTS = [
   },
   {
     id: "b",
-    letter: "B",
-    name: "Lower",
-    subtitle: "Lower body and core",
-    duration: "~45 min + warm-up",
+    name: "Day B: Lower",
     group: "main",
     sections: [
       warmup,
@@ -245,10 +239,7 @@ const WORKOUTS = [
   },
   {
     id: "c",
-    letter: "C",
-    name: "Push",
-    subtitle: "Upper body, push and posture",
-    duration: "~45 min + warm-up",
+    name: "Day C: Push",
     group: "main",
     sections: [
       warmup,
@@ -332,10 +323,7 @@ const WORKOUTS = [
   },
   {
     id: "a-outdoor",
-    letter: "A",
-    name: "Pull, outdoor",
-    subtitle: "Pull-up bar, dip bars, bench",
-    duration: "~50 min + warm-up",
+    name: "Day A: Pull (outdoor)",
     group: "other",
     sections: [
       warmupA,
@@ -420,16 +408,13 @@ const WORKOUTS = [
       },
     ],
     notes: [
-      "Backpack loaded with 10–20 kg of water bottles or books, plus your band. Progress by adding a bottle or a rep at a time.",
+      "Pull-up bar, dip bars, bench. Backpack loaded with 10–20 kg of water bottles or books, plus your band. Progress by adding a bottle or a rep at a time.",
       "Skip dips: the bottom of a dip is a common impingement aggravator.",
     ],
   },
   {
     id: "b-outdoor",
-    letter: "B",
-    name: "Lower, outdoor",
-    subtitle: "Pull-up bar, dip bars, bench",
-    duration: "~45 min + warm-up",
+    name: "Day B: Lower (outdoor)",
     group: "other",
     sections: [
       warmup,
@@ -511,6 +496,7 @@ const WORKOUTS = [
       },
     ],
     notes: [
+      "Pull-up bar, dip bars, bench, and a backpack loaded with 10–20 kg.",
       "Take every set to 0–2 RIR. Expect higher reps, and lower over about 3 s to make up for the lighter load.",
       "Use a water bottle or the backpack as the weight for the serratus punch.",
     ],
@@ -518,8 +504,6 @@ const WORKOUTS = [
   {
     id: "rest-day",
     name: "Rest-day shoulder routine",
-    subtitle: "At home: band, bench or floor, light dumbbell",
-    duration: "~15 min, 2–3 rest days a week",
     group: "other",
     sections: [
       {
@@ -618,7 +602,10 @@ const WORKOUTS = [
         ],
       },
     ],
-    notes: ["If your physio's sets or reps differ from these, follow theirs."],
+    notes: [
+      "At home: band, bench or floor, light dumbbell. 2–3 rest days a week.",
+      "If your physio's sets or reps differ from these, follow theirs.",
+    ],
   },
 ];
 

@@ -62,7 +62,8 @@ async function build() {
   // only the kerning feature, no hinting, and the weight axis limited to what the CSS uses.
   const chars = await usedChars();
   const fontIn = readFileSync(join(SRC, "fonts/bricolage.woff2"));
-  const fontOut = await subsetFont(fontIn, chars, {
+  // The dev build ships the whole font: faster, and never stale while data.js is being edited.
+  const fontOut = dev ? fontIn : await subsetFont(fontIn, chars, {
     targetFormat: "woff2",
     keepFeatures: ["kern"],
     noLayoutClosure: true,

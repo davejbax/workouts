@@ -1,42 +1,10 @@
-// Works out exactly which characters the app can display, by running its render code in Node
-// against a tiny DOM stand-in for every route and collecting the visible text.
-import WORKOUTS from "../src/data.js";
+// Works out exactly which characters the app can display, by running the same HTML builders the
+// app uses (src/views.js) for every screen and collecting the visible text.
+import { WORKOUTS, homeHTML, workoutHTML } from "../src/views.js";
 
 export async function usedChars() {
-  const html = [];
-  const app = {
-    dataset: {},
-    set innerHTML(v) { html.push(v); },
-    querySelector: () => null,
-    addEventListener() {},
-  };
-  let onHashChange;
-  const g = globalThis;
-  const saved = { document: g.document, location: g.location, addEventListener: g.addEventListener, scrollTo: g.scrollTo, localStorage: g.localStorage, DEV: g.DEV };
-  Object.assign(g, {
-    DEV: true,
-    document: { getElementById: () => app, addEventListener() {}, title: "" },
-    location: { hash: "" },
-    addEventListener: (type, fn) => type === "hashchange" && (onHashChange = fn),
-    scrollTo() {},
-    localStorage: { getItem: () => null, setItem() {} },
-  });
-
-  try {
-    await import(`../src/app.js?glyphs=${Date.now()}`);
-    for (const w of WORKOUTS) {
-      for (const hash of [`#/w/${w.id}`, ...Array.from({ length: 40 }, (_, i) => `#/w/${w.id}/${i + 1}`)]) {
-        g.location.hash = hash;
-        onHashChange();
-      }
-      html.push(g.document.title);
-    }
-  } finally {
-    Object.assign(g, saved);
-  }
-
+  const html = [homeHTML(), "Workouts", ...WORKOUTS.flatMap((w) => [workoutHTML(w), w.name])].join(" ");
   const text = html
-    .join(" ")
     .replace(/<svg[\s\S]*?<\/svg>/g, "")
     .replace(/<[^>]+>/g, " ")
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");

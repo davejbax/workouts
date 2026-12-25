@@ -1,208 +1,123 @@
-import WORKOUTS from "./data.js";
+import { WORKOUTS, homeHTML, workoutHTML } from "./views.js";
 
-// Routes (hash-based, so they work offline and need no server config):
+// Routes (hash-based, so they work offline with no server config):
 //   #/            workout list
 //   #/w/:id       workout, list view
 //   #/w/:id/:n    workout, focus view, page n (1-based)
+//
+// Opening a workout renders all of it (list + every focus page) once. Switching exercises or views
+// only flips `hidden` on two elements and rewrites the URL in place (no hashchange round trip,
+// no re-render), all synchronously inside the click handler.
 
 const app = document.getElementById("app");
 const byId = Object.fromEntries(WORKOUTS.map((w) => [w.id, w]));
-const lastStep = {}; // workout id -> last focus page index, so toggling views keeps your place
-let fromHome = false;
+const lastStep = {}; // workout id -> last focus page, so switching views keeps your place
 
-const esc = (s) =>
-  String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-
-const icon = {
-  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
-  next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
-};
-
-// Focus pages: a warm-up section is one page; every other exercise gets its own page.
-function pagesOf(w) {
-  if (w._pages) return w._pages;
-  const pages = [];
-  for (const s of w.sections) {
-    if (s.kind === "warmup") {
-      s.items.forEach((it) => (it._page = pages.length));
-      pages.push({ type: "warmup", section: s });
-    } else {
-      for (const it of s.items) {
-        it._page = pages.length;
-        pages.push({ type: "ex", item: it, section: s });
-      }
-    }
-  }
-  return (w._pages = pages);
-}
-
-const list = (items, cls) =>
-  items && items.length ? `<ul class="${cls}">${items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
-
-const meta = (it) => [it.rir && `RIR ${it.rir}`, it.rest && `Rest ${it.rest}`].filter(Boolean).join(" · ");
-
-function renderHome() {
-  const card = (w) => {
-    const cls = w.letter ? (w.group === "main" ? "letter" : "letter alt") : "letter blank";
-    return `<a class="card" href="#/w/${w.id}" data-home>
-      <span class="${cls}">${esc(w.letter || "·")}</span>
-      <div><h2>${esc(w.name)}</h2><p>${esc(w.subtitle)}</p><p>${esc(w.duration)}</p></div>
-    </a>`;
-  };
-  const main = WORKOUTS.filter((w) => w.group === "main");
-  const other = WORKOUTS.filter((w) => w.group !== "main");
-  app.innerHTML = `
-    <h1 class="page-title">Workouts</h1>
-    <div class="cards" style="margin-top:20px">${main.map(card).join("")}</div>
-    ${other.length ? `<h2 class="eyebrow">Other</h2><div class="cards">${other.map(card).join("")}</div>` : ""}`;
-  document.title = "Workouts";
-}
-
-function bar(w, mode) {
-  return `<div class="bar">
-    <button class="back" data-act="home">${icon.back}Workouts</button>
-    <div class="toggle" role="group" aria-label="View">
-      <button data-act="list" aria-pressed="${mode === "list"}">List</button>
-      <button data-act="focus" aria-pressed="${mode === "focus"}">Focus</button>
-    </div>
-  </div>`;
-}
-
-function renderList(w) {
-  pagesOf(w);
-  const row = (it) => `<button class="row${it.label ? "" : " nolabel"}" data-page="${it._page}">
-      ${it.label ? `<span class="label">${esc(it.label)}</span>` : ""}
-      <span class="name">${esc(it.name)}</span>
-      <span class="sets">${esc(it.sets)}</span>
-      ${meta(it) ? `<span class="meta">${esc(meta(it))}</span>` : ""}
-    </button>`;
-  app.innerHTML = `${bar(w, "list")}
-    <h1 class="page-title">${esc(w.letter ? `${w.letter} · ${w.name}` : w.name)}</h1>
-    <p class="workout-sub">${esc(w.subtitle)} · ${esc(w.duration)}</p>
-    ${w.sections
-      .map((s) => `<h2 class="eyebrow">${esc(s.title)}</h2><div class="rows">${s.items.map(row).join("")}</div>`)
-      .join("")}
-    ${w.notes ? `<h2 class="eyebrow">Notes</h2>${list(w.notes, "notes")}` : ""}`;
-}
-
-function renderFocus(w, n) {
-  const pages = pagesOf(w);
-  const p = pages[n];
-  let body;
-  if (p.type === "warmup") {
-    body = `<p class="step"><b>${n + 1}</b> / ${pages.length}</p>
-      <h1 class="ex-name">${esc(p.section.title)}</h1>
-      <ul class="wu">${p.section.items
-        .map(
-          (it) => `<li>
-          <div class="head"><h3>${esc(it.name)}</h3><span class="sets">${esc(it.sets)}</span></div>
-          ${it.detail ? `<p class="detail">${esc(it.detail)}</p>` : ""}
-          ${list(it.cues, "cues")}${list(it.notes, "notes")}
-        </li>`
-        )
-        .join("")}</ul>`;
-  } else {
-    const it = p.item;
-    const stats = [
-      ["Sets × reps", it.sets],
-      ["RIR", it.rir],
-      ["Rest", it.rest],
-    ].filter((s) => s[1]);
-    body = `<p class="step"><b>${n + 1}</b> / ${pages.length} · ${esc(p.section.title)}${it.label ? ` · ${esc(it.label)}` : ""}</p>
-      <h1 class="ex-name">${esc(it.name)}</h1>
-      ${it.detail ? `<p class="ex-detail">${esc(it.detail)}</p>` : ""}
-      <dl class="stats">${stats
-        .map(([k, v]) => `<div class="stat${v.length > 14 ? " wide" : ""}"><dt>${k}</dt><dd>${esc(v)}</dd></div>`)
-        .join("")}</dl>
-      ${it.cues ? `<h2 class="eyebrow">Form cues</h2>${list(it.cues, "cues")}` : ""}
-      ${it.notes ? `<h2 class="eyebrow">Notes</h2>${list(it.notes, "notes")}` : ""}`;
-  }
-  app.innerHTML = `${bar(w, "focus")}
-    <section class="focus">${body}</section>
-    <button class="arrow prev" data-act="prev" aria-label="Previous" ${n === 0 ? "disabled" : ""}>${icon.back}</button>
-    <button class="arrow next" data-act="next" aria-label="Next" ${n === pages.length - 1 ? "disabled" : ""}>${icon.next}</button>`;
-}
+let cur = null; // { w, list, pages, prev, next, mode, n }
 
 function parse() {
   const [, w, id, n] = location.hash.split("/");
-  if (w !== "w" || !byId[id]) return { view: "home" };
-  if (n === undefined) return { view: "list", w: byId[id] };
-  const max = pagesOf(byId[id]).length - 1;
-  return { view: "focus", w: byId[id], n: Math.min(max, Math.max(0, (parseInt(n, 10) || 1) - 1)) };
+  if (w !== "w" || !byId[id]) return null;
+  return { w: byId[id], n: n === undefined ? null : Math.max(0, (parseInt(n, 10) || 1) - 1) };
 }
 
-function render() {
+function route() {
   const r = parse();
-  const prev = app.dataset.view;
-  app.dataset.view = r.view;
-  if (r.view === "home") renderHome();
-  else {
-    document.title = r.w.letter ? `${r.w.letter} · ${r.w.name}` : r.w.name;
-    if (r.view === "list") renderList(r.w);
-    else {
-      lastStep[r.w.id] = r.n;
-      renderFocus(r.w, r.n);
-    }
+  if (!r) {
+    cur = null;
+    delete app.dataset.mode;
+    app.innerHTML = homeHTML();
+    document.title = "Workouts";
+    return;
   }
-  // Coming back to the list from focus: put the current exercise in view.
-  const cur = r.view === "list" && prev === "focus" && app.querySelector(`.row[data-page="${lastStep[r.w.id] ?? 0}"]`);
-  if (cur) cur.scrollIntoView({ block: "center" });
+  if (!cur || cur.w !== r.w) {
+    app.innerHTML = workoutHTML(r.w);
+    document.title = r.w.name;
+    cur = {
+      w: r.w,
+      list: app.querySelector(".list"),
+      pages: [...app.querySelectorAll(".page")],
+      prev: app.querySelector('[data-act="prev"]'),
+      next: app.querySelector('[data-act="next"]'),
+      mode: null,
+      n: 0,
+    };
+  }
+  // A bare workout link opens in whichever view was used last.
+  if (r.n === null && cur.mode === null && localStorage.getItem("view") === "focus") r.n = lastStep[r.w.id] ?? 0;
+  show(r.n === null ? "list" : "focus", r.n ?? lastStep[r.w.id] ?? 0);
+}
+
+function show(mode, n) {
+  const c = cur;
+  n = Math.min(Math.max(n, 0), c.pages.length - 1);
+  if (c.mode === "focus") c.pages[c.n].hidden = true;
+  c.list.hidden = mode !== "list";
+  app.dataset.mode = mode;
+  if (mode === "focus") {
+    c.pages[n].hidden = false;
+    fit(c.pages[n]);
+    c.prev.disabled = n === 0;
+    c.next.disabled = n === c.pages.length - 1;
+    lastStep[c.w.id] = n;
+  }
+  const fromFocus = c.mode === "focus";
+  c.mode = mode;
+  c.n = n;
+  const hash = mode === "list" ? `#/w/${c.w.id}` : `#/w/${c.w.id}/${n + 1}`;
+  if (location.hash !== hash) history.replaceState(null, "", hash);
+  if (mode === "list" && fromFocus) c.list.querySelector(`.row[data-page="${n}"]`)?.scrollIntoView({ block: "center" });
   else scrollTo(0, 0);
 }
 
-const go = (hash) => location.replace(hash);
+// Shrink a page's text until it fits the screen without scrolling. Done once per page, on first view.
+function fit(page) {
+  if (page.dataset.fit) return;
+  let s = 1;
+  page.style.fontSize = "";
+  while (page.scrollHeight > page.clientHeight + 1 && s > 0.6) {
+    s -= 0.04;
+    page.style.fontSize = `${s}em`;
+  }
+  page.dataset.fit = "1";
+}
+
+addEventListener("resize", () => {
+  if (!cur) return;
+  for (const p of cur.pages) delete p.dataset.fit;
+  if (cur.mode === "focus") fit(cur.pages[cur.n]);
+});
+
+function act(name) {
+  const c = cur;
+  if (!c) return;
+  if (name === "prev") show("focus", c.n - 1);
+  else if (name === "next") show("focus", c.n + 1);
+  else if (name === "toggle") {
+    const mode = c.mode === "list" ? "focus" : "list";
+    localStorage.setItem("view", mode);
+    show(mode, c.n);
+  }
+}
 
 app.addEventListener("click", (e) => {
-  const el = e.target.closest("[data-act],[data-page],[data-home]");
-  if (!el) return;
-  if (el.hasAttribute("data-home")) {
-    // Open the workout in whichever view was used last.
-    fromHome = true;
-    const id = el.getAttribute("href").split("/")[2];
-    if (localStorage.getItem("view") === "focus") {
-      e.preventDefault();
-      location.hash = `#/w/${id}/${(lastStep[id] ?? 0) + 1}`;
-    }
-    return;
-  }
-  const r = parse();
-  if (el.dataset.page !== undefined) {
+  const b = e.target.closest(".bar button");
+  if (b) return b.disabled || act(b.dataset.act);
+  const row = e.target.closest(".row");
+  if (row) {
     localStorage.setItem("view", "focus");
-    return go(`#/w/${r.w.id}/${+el.dataset.page + 1}`);
-  }
-  switch (el.dataset.act) {
-    case "home":
-      if (fromHome) history.back();
-      else go("#/");
-      fromHome = false;
-      break;
-    case "list":
-      localStorage.setItem("view", "list");
-      go(`#/w/${r.w.id}`);
-      break;
-    case "focus":
-      localStorage.setItem("view", "focus");
-      go(`#/w/${r.w.id}/${(lastStep[r.w.id] ?? 0) + 1}`);
-      break;
-    case "prev":
-      go(`#/w/${r.w.id}/${r.n}`);
-      break;
-    case "next":
-      go(`#/w/${r.w.id}/${r.n + 2}`);
-      break;
+    show("focus", +row.dataset.page);
   }
 });
 
 document.addEventListener("keydown", (e) => {
-  const r = parse();
-  if (r.view !== "focus" || e.metaKey || e.ctrlKey || e.altKey) return;
-  const max = pagesOf(r.w).length;
-  if (e.key === "ArrowLeft" && r.n > 0) go(`#/w/${r.w.id}/${r.n}`);
-  if (e.key === "ArrowRight" && r.n < max - 1) go(`#/w/${r.w.id}/${r.n + 2}`);
+  if (!cur || cur.mode !== "focus" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "ArrowLeft") act("prev");
+  if (e.key === "ArrowRight") act("next");
 });
 
-addEventListener("hashchange", render);
-render();
+addEventListener("hashchange", route);
+route();
 
 // DEV is replaced at build time; the dev server runs without the service worker so edits show up on reload.
 if (!DEV && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");

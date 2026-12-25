@@ -1,0 +1,95 @@
+// Pure HTML builders, with no DOM access, so the build can also run them to find the font glyphs.
+import WORKOUTS from "./data.js";
+
+export { WORKOUTS };
+
+export const esc = (s) =>
+  String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+const svg = (d) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  prev: svg('<path d="M15 5l-7 7 7 7"/>'),
+  next: svg('<path d="M9 5l7 7-7 7"/>'),
+  list: svg('<path d="M5 7h14M5 12h14M5 17h14"/>'),
+  focus: svg('<rect x="5" y="4" width="14" height="16" rx="2"/>'),
+};
+
+const list = (items, cls) =>
+  items && items.length ? `<ul class="${cls}">${items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
+
+// Focus pages: a warm-up section is one page; every other exercise gets its own page.
+// Also records each item's page index as item._page, which the list rows link to.
+export function pagesOf(w) {
+  if (w._pages) return w._pages;
+  const pages = [];
+  for (const s of w.sections) {
+    if (s.kind === "warmup") {
+      s.items.forEach((it) => (it._page = pages.length));
+      pages.push({ type: "warmup", items: s.items });
+    } else {
+      for (const it of s.items) {
+        it._page = pages.length;
+        pages.push({ type: "ex", item: it });
+      }
+    }
+  }
+  return (w._pages = pages);
+}
+
+export function homeHTML() {
+  const row = (w) => `<li><a href="#/w/${w.id}">${esc(w.name)}</a></li>`;
+  const main = WORKOUTS.filter((w) => w.group === "main");
+  const other = WORKOUTS.filter((w) => w.group !== "main");
+  return `<ul class="home">${main.map(row).join("")}</ul>
+    ${other.length ? `<h2 class="eyebrow inset">Other</h2><ul class="home">${other.map(row).join("")}</ul>` : ""}`;
+}
+
+const meta = (it) => [it.rir && `RIR ${it.rir}`, it.rest && `Rest ${it.rest}`].filter(Boolean);
+
+function listHTML(w) {
+  const row = (it) => `<button class="row" data-page="${it._page}">
+      <span class="name">${esc(it.name)}</span>
+      <span class="meta"><b>${esc(it.sets)}</b>${meta(it).map((m) => ` · ${esc(m)}`).join("")}</span>
+    </button>`;
+  return `<section class="list" hidden>
+    <h1 class="eyebrow">${esc(w.name)}</h1>
+    ${w.sections
+      .map((s) => `<h2 class="eyebrow">${esc(s.title)}</h2><div class="rows">${s.items.map(row).join("")}</div>`)
+      .join("")}
+    ${w.notes ? `<h2 class="eyebrow">Notes</h2>${list(w.notes, "notes")}` : ""}
+  </section>`;
+}
+
+function pageHTML(p) {
+  if (p.type === "warmup") {
+    return `<section class="page" hidden><ul class="wu">${p.items
+      .map(
+        (it) => `<li><div class="wu-head"><h2>${esc(it.name)}</h2><span>${esc(it.sets)}</span></div>
+          ${list(it.cues, "cues")}${list(it.notes, "notes")}</li>`
+      )
+      .join("")}</ul></section>`;
+  }
+  const it = p.item;
+  const stats = [
+    ["Sets", it.sets],
+    ["RIR", it.rir],
+    ["Rest", it.rest],
+  ].filter((s) => s[1]);
+  return `<section class="page" hidden>
+    <h2 class="ex">${esc(it.name)}</h2>
+    ${it.detail ? `<p class="detail">${esc(it.detail)}</p>` : ""}
+    <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+    ${list(it.cues, "cues")}${list(it.notes, "notes")}
+  </section>`;
+}
+
+export function workoutHTML(w) {
+  return `${listHTML(w)}
+    ${pagesOf(w).map(pageHTML).join("")}
+    <nav class="bar">
+      <button data-act="prev" aria-label="Previous exercise">${ICON.prev}</button>
+      <button data-act="toggle" class="toggle" aria-label="Switch view"><span class="to-list">${ICON.list}</span><span class="to-focus">${ICON.focus}</span></button>
+      <button data-act="next" aria-label="Next exercise">${ICON.next}</button>
+    </nav>`;
+}
