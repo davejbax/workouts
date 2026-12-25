@@ -11,8 +11,7 @@
   },
   "devDependencies": {
     "cf": "^1.4.0",
-    "esbuild": "^0.28.2",
-    "subset-font": "^2.10.0"
+    "esbuild": "^0.28.2"
   },
   "engines": {
     "node": ">=22.19.0"

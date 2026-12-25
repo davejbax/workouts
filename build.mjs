@@ -1,26 +1,30 @@
 // Builds src/ into dist/:
 //   - app.js (+ data.js) bundled and minified with esbuild
 //   - app.css minified and inlined into index.html, which is whitespace-collapsed
-//   - the font subset to exactly the characters the app displays (variable weight axis kept)
+//   - the font subset to exactly the text the app displays (scripts/font.py, via fontTools)
 //   - sw.js minified, with the asset list and a content-hash cache name filled in
 //
 //   node build.mjs            production build
 //   node build.mjs --serve    production build, served on :8787 (service worker on, for offline testing)
 //   node build.mjs --dev      dev build (no service worker), served on :8787, rebuilt on change
 
-import { execSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import * as esbuild from "esbuild";
-import subsetFont from "subset-font";
-import { usedChars } from "./scripts/glyphs.mjs";
+import { brotliCompressSync } from "node:zlib";
+import { textSpec } from "./scripts/glyphs.mjs";
 
 const SRC = "src";
 const OUT = "dist";
 const dev = process.argv.includes("--dev");
 const serve = dev || process.argv.includes("--serve");
 const COPY = ["manifest.webmanifest", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png"];
+// The OS fetches these when installing the app; the page never shows them, so they aren't precached.
+const NO_PRECACHE = ["/icon-180.png", "/icon-192.png", "/icon-512.png"];
+const WGHT = [400, 650]; // keep in step with the @font-face weight range in app.css
+const FONTTOOLS = "fonttools[woff]==4.69.1";
 
 const read = (f) => readFileSync(join(SRC, f), "utf8");
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
@@ -69,20 +73,19 @@ async function build() {
     .trim();
   writeFileSync(join(OUT, "index.html"), html);
 
-  // Font: only the characters the app can actually display (found by rendering every route),
-  // only the kerning feature, no hinting, and the weight axis limited to what the CSS uses.
-  const chars = await usedChars();
-  const fontIn = readFileSync(join(SRC, "fonts/bricolage.woff2"));
-  // The dev build ships the whole font: faster, and never stale while data.js is being edited.
-  const fontOut = dev ? fontIn : await subsetFont(fontIn, chars, {
-    targetFormat: "woff2",
-    keepFeatures: ["kern"],
-    noLayoutClosure: true,
-    noHinting: true,
-    dropTables: ["GSUB", "STAT"],
-    variationAxes: { wght: { min: 400, max: 700 } },
-  });
-  writeFileSync(join(OUT, "fonts/bricolage.woff2"), fontOut);
+  // Font: subset to exactly the text the app can display (found by running views.js for every
+  // screen), with kerning kept only for character pairs that occur. The dev build ships the whole
+  // font instead: faster, needs no Python, and never stale while data.js is being edited.
+  const fontSrc = join(SRC, "fonts/bricolage.woff2");
+  const fontDst = join(OUT, "fonts/bricolage.woff2");
+  if (dev) cpSync(fontSrc, fontDst);
+  else {
+    const r = spawnSync("uvx", ["--from", FONTTOOLS, "python", "scripts/font.py", fontSrc, fontDst], {
+      input: JSON.stringify({ ...textSpec(), wght: WGHT }),
+      stdio: ["pipe", "inherit", "inherit"],
+    });
+    if (r.status !== 0) throw new Error(`font subsetting failed${r.error ? `: ${r.error.message}` : ""}`);
+  }
 
   for (const f of COPY) cpSync(join(SRC, f), join(OUT, f));
 
@@ -90,19 +93,26 @@ async function build() {
   const assets = files(OUT).map((p) => "/" + relative(OUT, p).replaceAll("\\", "/"));
   const hash = createHash("sha256");
   for (const a of assets.sort()) hash.update(a).update(readFileSync(join(OUT, a)));
+  const precache = assets.filter((a) => !NO_PRECACHE.includes(a)).map((a) => (a === "/index.html" ? "/" : a));
   const sw = read("sw.js")
     .replace('"__CACHE__"', JSON.stringify("workout-" + hash.digest("hex").slice(0, 10)))
-    .replace("__ASSETS__", JSON.stringify(assets.map((a) => (a === "/index.html" ? "/" : a))));
+    .replace("__ASSETS__", JSON.stringify(precache));
   writeFileSync(join(OUT, "sw.js"), (await esbuild.transform(sw, { loader: "js", minify: true })).code);
 
-  // Report
-  const sizes = files(OUT).map((p) => [relative(OUT, p), statSync(p).size]);
-  const total = sizes.reduce((s, [, n]) => s + n, 0);
-  console.log(sizes.map(([f, n]) => `  ${f.padEnd(26)} ${kb(n).padStart(9)}`).join("\n"));
-  console.log(
-    `  ${"total".padEnd(26)} ${kb(total).padStart(9)}   (font ${kb(fontIn.length)} → ${kb(fontOut.length)}, ${chars.length} glyphs)` +
-      `\n  built in ${Math.round(performance.now() - t0)} ms${dev ? " (dev)" : ""}`
-  );
+  // Report: raw size, and what goes over the wire (Cloudflare serves text with Brotli; woff2 and
+  // PNG are already compressed). "First load" is what the service worker downloads.
+  const rows = files(OUT).map((p) => {
+    const b = readFileSync(p);
+    const a = "/" + relative(OUT, p).replaceAll("\\", "/");
+    const wire = /\.(woff2|png)$/.test(p) ? b.length : brotliCompressSync(b).length;
+    return { f: a.slice(1), raw: b.length, wire, first: a === "/sw.js" || precache.includes(a === "/index.html" ? "/" : a) };
+  });
+  const sum = (k, rs = rows) => rs.reduce((n, r) => n + r[k], 0);
+  const first = rows.filter((r) => r.first);
+  console.log(`  ${"".padEnd(24)} ${"raw".padStart(8)} ${"brotli".padStart(8)}`);
+  for (const r of rows) console.log(`  ${(r.f + (r.first ? "" : " *")).padEnd(24)} ${kb(r.raw).padStart(8)} ${kb(r.wire).padStart(8)}`);
+  console.log(`  ${"first load".padEnd(24)} ${kb(sum("raw", first)).padStart(8)} ${kb(sum("wire", first)).padStart(8)}`);
+  console.log(`  * not precached\n  built in ${Math.round(performance.now() - t0)} ms${dev ? " (dev)" : ""}`);
 }
 
 await build();
