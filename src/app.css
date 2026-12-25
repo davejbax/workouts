@@ -71,10 +71,11 @@ ul { list-style: none; }
 
 .notes { display: grid; gap: .3em; color: var(--muted); font-size: .875em; }
 .cues { display: grid; gap: .3em; }
-.notes li, .cues li { position: relative; padding-left: .9em; }
-.notes li::before, .cues li::before {
-  content: ""; position: absolute; left: 0; top: .6em; width: .3em; height: .3em; border-radius: 50%; background: var(--accent-2);
-}
+.notes li, .cues li { position: relative; padding-left: 1em; }
+.notes li::before, .cues li::before { content: ""; position: absolute; left: 0; }
+/* Cues: solid accent dot. Notes: short grey dash. */
+.cues li::before { top: .5em; width: .4em; height: .4em; border-radius: 50%; background: var(--accent); }
+.notes li::before { top: round(.62em, 1px); width: .55em; height: 2px; background: var(--faint); }
 .list > .notes { font-size: 14px; }
 
 /* Focus view: each page fills the space above the bar exactly; app.js shrinks text to fit. */
