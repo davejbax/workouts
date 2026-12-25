@@ -75,7 +75,9 @@ ul { list-style: none; }
 .notes li::before, .cues li::before { content: ""; position: absolute; left: 0; }
 /* Cues: solid accent dot. Notes: short grey dash. */
 .cues li::before { top: .5em; width: .4em; height: .4em; border-radius: 50%; background: var(--accent); }
-.notes li::before { top: round(.62em, 1px); width: .55em; height: 2px; background: var(--faint); }
+/* A text glyph rather than a drawn box: glyphs sit on a pixel-snapped baseline, so every dash
+   renders the same thickness. (– is in the font subset; scripts/glyphs.mjs reads CSS content too.) */
+.notes li::before { content: "–"; top: 0; color: var(--faint); font-weight: 600; }
 .list > .notes { font-size: 14px; }
 
 /* Focus view: each page fills the space above the bar exactly; app.js shrinks text to fit. */
