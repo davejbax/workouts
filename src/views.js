@@ -13,7 +13,7 @@ const ICON = {
   next: svg('<path d="M9 5l7 7-7 7"/>'),
   list: svg('<path d="M5 7h14M5 12h14M5 17h14"/>'),
   focus: svg('<circle cx="12" cy="12" r="7"/>'),
-  back: svg('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+  home: svg('<path d="M4 11.5L12 5l8 6.5"/><path d="M6.5 10v9.5h11V10"/>'),
 };
 
 const list = (items, cls) =>
@@ -32,12 +32,15 @@ export function pagesOf(w) {
   return (w._pages = pages);
 }
 
-export function homeHTML() {
+// version: the git commit the build came from (filled in by build.mjs).
+export function homeHTML(version) {
   const row = (w) => `<li><a href="#/w/${w.id}">${esc(w.name)}</a></li>`;
   const main = WORKOUTS.filter((w) => w.group === "main");
   const other = WORKOUTS.filter((w) => w.group !== "main");
-  return `<ul class="home">${main.map(row).join("")}</ul>
-    ${other.length ? `<h2 class="eyebrow inset">Other</h2><ul class="home">${other.map(row).join("")}</ul>` : ""}`;
+  return `<header class="top"><h1>Workouts</h1></header>
+    <ul class="home">${main.map(row).join("")}</ul>
+    ${other.length ? `<h2 class="eyebrow inset">Other</h2><ul class="home">${other.map(row).join("")}</ul>` : ""}
+    <footer class="version">Version: ${esc(version)}</footer>`;
 }
 
 const meta = (it) => [it.rir && `RIR ${it.rir}`, it.rest && `Rest ${it.rest}`].filter(Boolean);
@@ -92,7 +95,7 @@ export function workoutHTML(w) {
   return `${listHTML(w)}
     ${pagesOf(w).map(pageHTML).join("")}
     <nav class="bar">
-      <button data-act="back" aria-label="Back to workouts">${ICON.back}</button>
+      <button data-act="back" aria-label="Back to workouts">${ICON.home}</button>
       <button data-act="prev" aria-label="Previous exercise">${ICON.prev}</button>
       <button data-act="toggle" class="toggle" aria-label="Switch view"><span class="to-list">${ICON.list}</span><span class="to-focus">${ICON.focus}</span></button>
       <button data-act="next" aria-label="Next exercise">${ICON.next}</button>

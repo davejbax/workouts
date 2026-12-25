@@ -10,6 +10,7 @@ import { WORKOUTS, homeHTML, measureHTML, workoutHTML } from "./views.js";
 // no re-render), all synchronously inside the click handler.
 
 const app = document.getElementById("app");
+const themeColor = document.querySelector('meta[name="theme-color"]');
 const byId = Object.fromEntries(WORKOUTS.map((w) => [w.id, w]));
 const lastStep = {}; // workout id -> last focus page, so switching views keeps your place
 
@@ -28,13 +29,15 @@ function route() {
     cur = null;
     sawHome = true;
     delete app.dataset.mode;
-    app.innerHTML = homeHTML();
+    app.innerHTML = homeHTML(VERSION);
     document.title = "Workouts";
+    themeColor.content = "#a14f35"; // match the home screen's top bar
     return;
   }
   if (!cur || cur.w !== r.w) {
     app.innerHTML = workoutHTML(r.w);
     document.title = r.w.name;
+    themeColor.content = "#eceff4";
     cur = {
       w: r.w,
       list: app.querySelector(".list"),
@@ -160,6 +163,6 @@ document.addEventListener("keydown", (e) => {
 addEventListener("hashchange", route);
 route();
 
-// DEV is replaced at build time; the dev server runs without the service worker so edits show up on reload.
+// DEV and VERSION are replaced at build time; the dev server runs without the service worker so edits show up on reload.
 if (!DEV && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 if (DEV) navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));

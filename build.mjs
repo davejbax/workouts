@@ -8,6 +8,7 @@
 //   node build.mjs --serve    production build, served on :8787 (service worker on, for offline testing)
 //   node build.mjs --dev      dev build (no service worker), served on :8787, rebuilt on change
 
+import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -31,6 +32,16 @@ function files(dir) {
   });
 }
 
+// The commit this build comes from, marked -dirty if there are uncommitted changes.
+function version() {
+  try {
+    const sh = (c) => execSync(c, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return sh("git rev-parse --short HEAD") + (sh("git status --porcelain") ? "-dirty" : "");
+  } catch {
+    return "unknown";
+  }
+}
+
 async function build() {
   const t0 = performance.now();
   rmSync(OUT, { recursive: true, force: true });
@@ -44,7 +55,7 @@ async function build() {
     format: "esm",
     minify: true,
     target: "es2020",
-    define: { DEV: String(dev) },
+    define: { DEV: String(dev), VERSION: JSON.stringify(version()) },
     legalComments: "none",
   });
 

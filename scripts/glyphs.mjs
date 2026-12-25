@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { WORKOUTS, homeHTML, workoutHTML } from "../src/views.js";
 
 export async function usedChars() {
-  const html = [homeHTML(), "Workouts", ...WORKOUTS.flatMap((w) => [workoutHTML(w), w.name])].join(" ");
+  const html = [homeHTML("0123456789abcdef-dirty"), "Workouts", ...WORKOUTS.flatMap((w) => [workoutHTML(w), w.name])].join(" ");
   const text = html
     .replace(/<svg[\s\S]*?<\/svg>/g, "")
     .replace(/<[^>]+>/g, " ")

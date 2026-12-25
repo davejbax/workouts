@@ -53,7 +53,18 @@ ul { list-style: none; }
 
 /* Home: flat, full-width rows */
 .eyebrow + .home { border-top: 1px solid var(--line); }
-#app > .home:first-child { margin-top: calc(var(--top) - 12px); }
+.top {
+  background: var(--orange-dark); color: var(--bg);
+  padding: calc(env(safe-area-inset-top) + 14px) var(--pad) 14px;
+}
+.top h1 { font-size: 20px; font-weight: 650; letter-spacing: -.01em; }
+.version {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  padding: 8px var(--pad) calc(8px + var(--bottom));
+  background: var(--bg); color: var(--faint); font-size: 12px; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#app > .home:last-of-type { margin-bottom: 48px; }
 .home a {
   display: block; padding: 16px var(--pad); border-bottom: 1px solid var(--line);
   font-size: 18px; font-weight: 550;
@@ -119,8 +130,12 @@ ul { list-style: none; }
 #app[data-mode="focus"] [data-act="back"], #app[data-mode="list"] [data-act="prev"] { display: none; }
 .bar [data-act="prev"] svg, .bar [data-act="next"] svg { width: 30px; height: 30px; }
 .toggle { flex: none; width: 56px; color: var(--faint) !important; }
+/* List view: just home and the view toggle, sharing the bar equally. */
+#app[data-mode="list"] .toggle { flex: 1; width: auto; }
+#app[data-mode="list"] [data-act="next"] { display: none; }
+.bar [data-act="back"] { color: var(--faint); }
 .toggle svg { width: 22px; height: 22px; }
 .toggle span { display: flex; }
 #app[data-mode="list"] .to-list, #app[data-mode="focus"] .to-focus { display: none; }
 #app[data-mode="list"] .to-focus, #app[data-mode="focus"] .to-list { display: flex; }
-#app[data-mode="list"] [data-act="prev"], #app[data-mode="list"] [data-act="next"] { visibility: hidden; }
+
