@@ -5,7 +5,7 @@
   font-display: swap;
 }
 
-/* Palette: Nord (Arctic Ice Studio, 2016), Snow Storm + Polar Night + Frost. */
+/* Palette: Nord (Arctic Ice Studio, 2016), Snow Storm + Polar Night + Frost, plus Aurora orange. */
 :root {
   --bg: #eceff4;      /* nord6 */
   --surface: #e5e9f0; /* nord5 */
@@ -15,6 +15,8 @@
   --faint: #7b8394;
   --accent: #5e81ac;  /* nord10 */
   --accent-2: #81a1c1;/* nord9 */
+  --orange: #d08770;  /* nord12, Aurora */
+  --orange-dark: #a14f35; /* nord12 darkened for text: 4.9:1 on --bg */
   --pad: 16px;
   --bar: 64px;
   --top: calc(env(safe-area-inset-top) + 12px);
@@ -73,11 +75,11 @@ ul { list-style: none; }
 .cues { display: grid; gap: .3em; }
 .notes li, .cues li { position: relative; padding-left: 1em; }
 .notes li::before, .cues li::before { content: ""; position: absolute; left: 0; }
-/* Cues: solid accent dot. Notes: short grey dash. */
-.cues li::before { top: .5em; width: .4em; height: .4em; border-radius: 50%; background: var(--accent); }
+/* Cues: solid orange dot. Notes: orange dash. */
+.cues li::before { top: .5em; width: .4em; height: .4em; border-radius: 50%; background: var(--orange); }
 /* A text glyph rather than a drawn box: glyphs sit on a pixel-snapped baseline, so every dash
    renders the same thickness. (– is in the font subset; scripts/glyphs.mjs reads CSS content too.) */
-.notes li::before { content: "–"; top: 0; color: var(--faint); font-weight: 600; }
+.notes li::before { content: "–"; top: 0; color: var(--orange); font-weight: 600; }
 .list > .notes { font-size: 14px; }
 
 /* Focus view: each page fills the space above the bar exactly; app.js shrinks text to fit. */
@@ -92,13 +94,13 @@ ul { list-style: none; }
 .detail { color: var(--muted); font-size: .875em; margin-top: .15em; }
 .stats { display: flex; flex-wrap: wrap; gap: .5em 1.5em; margin: .9em 0 1em; }
 .stats dt { font-size: .7em; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
-.stats dd { font-size: 1.25em; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stats dd { color: var(--orange-dark); font-size: 1.25em; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .page .notes { margin-top: .8em; padding-top: .8em; border-top: 1px solid var(--line); }
 
 .wu > li + li { margin-top: .9em; padding-top: .9em; border-top: 1px solid var(--line); }
 .wu-head { display: flex; justify-content: space-between; gap: .75em; align-items: baseline; margin-bottom: .25em; }
 .wu-head h2 { font-size: 1.0625em; font-weight: 650; line-height: 1.2; }
-.wu-head span { font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wu-head span { color: var(--orange-dark); font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .wu .cues { font-size: .875em; color: var(--muted); }
 .wu .notes { margin-top: .3em; font-size: .8em; }
 
